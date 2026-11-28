@@ -6,11 +6,6 @@ on:
       version:
         description: "Version without v prefix (e.g. 0.1.0)"
         required: true
-        default: "0.1.0"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/release-windows.yml"
 
 permissions:
   contents: write
@@ -21,7 +16,7 @@ jobs:
     timeout-minutes: 40
     env:
       QT_QPA_PLATFORM: offscreen
-      RELEASE_VERSION: ${{ github.event.inputs.version || '0.1.0' }}
+      RELEASE_VERSION: ${{ github.event.inputs.version }}
     steps:
       - name: Check out versioned source
         uses: actions/checkout@v5
@@ -38,7 +33,7 @@ jobs:
       - name: Regression tests
         shell: pwsh
         run: |
-          python -B test_explorer.py
+          python -B -m unittest discover -s tests -t .
       - name: Build portable executable
         shell: pwsh
         run: |

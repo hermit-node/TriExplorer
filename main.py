@@ -1,13 +1,13 @@
 """TriExplorer application entry point.
 
-Run this file directly or import Explorer from explorer.py for embedding/tests.
+Run this file directly or import Explorer from triexplorer.ui.explorer for embedding/tests.
 """
-from explorer import Explorer
+from triexplorer.ui.explorer import Explorer
 import sys
-import app_icons
+from triexplorer.ui import app_icons
 from PySide6.QtWidgets import QApplication
-from appcore import APP
-import stylesheet
+from triexplorer.core.appcore import APP
+from triexplorer.ui import stylesheet
 
 if __name__ == "__main__":
     app_icons.register_taskbar_identity()

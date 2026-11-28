@@ -16,7 +16,7 @@ Double-click launch.bat on KHzz. It uses the existing Python 3.14 / PySide6 inst
 
 ![Preview Sample](https://i.imgur.com/uJk7Sjl.png)
 ## Tests
-Run py -3.14 -B test_explorer.py. The test creates fixtures in a temporary directory and checks filtering, sorting, navigation, monitoring, transfers, and ZIP safety. No pre-existing files are modified.
+Run py -3.14 -B -m unittest discover -s tests -t .. The test creates fixtures in a temporary directory and checks filtering, sorting, navigation, monitoring, transfers, and ZIP safety. No pre-existing files are modified.
 
 ## Scope
 This is a filesystem explorer, not a replacement for the Windows Shell namespace or a full archive manager. Network access is subject to Windows permissions; non-ZIP extraction is delegated to the associated application. No elevated access is requested.
@@ -58,19 +58,19 @@ Relative SQLite paths resolve against the application folder, not the PyCharm
 working directory. Network trash is a single folder name at the root of each
 SMB share; changing it does not move prior recycled items.
 
-panels.py owns the file-row model, filter proxy, table widget, inline rename
-field, image-preview label, and create_table_pane factory. filters.py is
-the single source of view presets and file-extension categories. main.py
+triexplorer/ui/panels.py owns the file-row model, filter proxy, table widget, inline rename
+field, image-preview label, and create_table_pane factory. triexplorer/core/filters.py is
+the single source of view presets and file-extension categories. triexplorer/ui/explorer.py
 coordinates navigation, filesystem operations, and background work.
 Local settings.ini is intentionally gitignored; settings.example.ini is versioned.
 
 ## Source layout
 
-For surgical edits, see [ARCHITECTURE.md](ARCHITECTURE.md). The eight-line main.py starts the app, explorer.py owns the window, controllers/ handles UI features, and services/ performs filesystem operations. Source SVG and Windows taskbar icon are in assets/.
+For surgical edits, see [the architecture map](docs/ARCHITECTURE.md). The root contains launchers, build/configuration files and documentation. Application code lives in triexplorer/ (ui/, core/, controllers/, services/, batch_rename/, diagnostics/), regression tests in tests/, and source icons in assets/.
 
 ## Portable Windows release
 
-Download TriExplorer-v0.1.0-win64.zip from Releases and extract into a
+Download the latest TriExplorer portable ZIP from Releases and extract into a
 writable directory. Keep these three files together:
 
 - TriExplorer.exe: self-contained PyInstaller one-file Windows executable
