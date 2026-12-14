@@ -29,9 +29,11 @@ DEFAULT_CONFIG = {
     "preview_open": False,
     "preview_width": 340,
     "pane/0/mode": "default",
+    "pane/0/similar_grouping": False,
     "pane/0/sort_column": 0,
     "pane/0/descending": False,
     "pane/1/mode": "archives",
+    "pane/1/similar_grouping": False,
     "pane/1/sort_column": 0,
     "pane/1/descending": False,
 }

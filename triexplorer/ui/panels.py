@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from PySide6.QtCore import (
-    Qt, QModelIndex, QAbstractTableModel, QSortFilterProxyModel,
+    Qt, QModelIndex, QAbstractTableModel, QSortFilterProxyModel, QTimer,
     QUrl, QMimeData, QEvent, QSize, Signal
 )
 from PySide6.QtGui import QDrag, QImageReader, QPixmap
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 from triexplorer.core.filters import PANE_MODES, CATEGORY_SUFFIXES
 from triexplorer.core.file_types import PC, Entry, normalized, readable_size
+from triexplorer.core.similar_names import MIN_SIMILARITY, group_similar_names
 
 PATH_ROLE = Qt.ItemDataRole.UserRole
 SORT_ROLE = int(PATH_ROLE) + 1
@@ -52,7 +53,7 @@ def relative_display_path(path, root):
 
 
 class Files(QAbstractTableModel):
-    headers = ("Name", "Size", "Type", "Modified", "Contents", "Path")
+    headers = ("Name", "Size", "Type", "Modified", "Contents", "Path", "Similarity")
 
     def __init__(self, icons, parent=None):
         super().__init__(parent)
@@ -153,7 +154,7 @@ class Files(QAbstractTableModel):
             return (e.name.casefold(), size if size is not None else -1,
                     kind.casefold(), e.modified if e.modified is not None else -1,
                     items if items is not None else -1,
-                    relative_display_path(e.path, self.path_root).casefold())[col]
+                    relative_display_path(e.path, self.path_root).casefold(), "")[col]
         if role == Qt.DecorationRole and col == 0:
             return self.icons["folder" if e.folder else "archive" if e.archive else "file"]
         if role == Qt.ToolTipRole:
@@ -176,7 +177,7 @@ class Files(QAbstractTableModel):
         if role == Qt.DisplayRole:
             date = datetime.fromtimestamp(e.modified).strftime("%Y-%m-%d  %H:%M") if e.modified is not None else ""
             return (e.name, ("~" if cached and cached.stale else "") + readable_size(size),
-                    kind, date, contents, relative_display_path(e.path, self.path_root))[col]
+                    kind, date, contents, relative_display_path(e.path, self.path_root), "")[col]
 
     def flags(self, index):
         return super().flags(index) | (Qt.ItemIsDragEnabled if index.isValid() else Qt.NoItemFlags)
@@ -195,6 +196,8 @@ class Files(QAbstractTableModel):
 
 
 class PaneFilter(QSortFilterProxyModel):
+    groupsUpdated = Signal()
+
     def __init__(self, mode, parent=None):
         super().__init__(parent)
         self.mode = ("archives" if mode else "default") if isinstance(mode, bool) else mode
@@ -202,8 +205,87 @@ class PaneFilter(QSortFilterProxyModel):
         self.duplicate_paths = set()
         self.archive_match_paths = set()
         self.hidden = False
+        self.group_similar = False
+        self._group_order = {}
+        self._group_labels = {}
+        self._group_tooltips = {}
+        self._groups_count = 0
+        self._group_refresh_pending = False
         self.setDynamicSortFilter(True)
         self.setSortRole(SORT_ROLE)
+
+    def setSourceModel(self, model):
+        super().setSourceModel(model)
+        if model is not None:
+            model.modelReset.connect(self.schedule_group_refresh)
+            model.rowsInserted.connect(self.schedule_group_refresh)
+            model.rowsRemoved.connect(self.schedule_group_refresh)
+            model.dataChanged.connect(self.schedule_group_refresh)
+
+    def schedule_group_refresh(self, *_):
+        if not (self.group_similar and self.mode == "all") or self._group_refresh_pending:
+            return
+        self._group_refresh_pending = True
+        QTimer.singleShot(0, self.refresh_groups)
+
+    def set_group_similar(self, enabled):
+        if self.group_similar != bool(enabled):
+            self.group_similar = bool(enabled)
+            self.refresh_groups()
+
+    def refresh_groups(self):
+        self._group_refresh_pending = False
+        self._group_order = {}
+        self._group_labels = {}
+        self._group_tooltips = {}
+        self._groups_count = 0
+        if self.group_similar and self.mode == "all" and self.sourceModel() is not None:
+            model = self.sourceModel()
+            visible = [(row, entry.name, entry.folder)
+                       for row, entry in enumerate(model.entries)
+                       if self.filterAcceptsRow(row, QModelIndex())]
+            groups = group_similar_names(visible, MIN_SIMILARITY)
+            grouped = set()
+            for group_id, members in enumerate(groups, 1):
+                anchor = model.entries[members[0]].name
+                for position, row in enumerate(members):
+                    grouped.add(row)
+                    self._group_order[row] = (0, group_id, position)
+                    self._group_labels[row] = (f"Group {group_id} ({len(members)})"
+                                               if position == 0 else f"↳ {group_id}")
+                    self._group_tooltips[row] = (
+                        f"Group {group_id}: {len(members)} items; each basename matches "
+                        f"at least {MIN_SIMILARITY:.0%} of '{anchor}' by whole-word "
+                        "characters, case-insensitively; distinct build/year "
+                        "numbers are never merged.")
+            self._groups_count = len(groups)
+            for rank, (row, _, _) in enumerate(visible):
+                if row not in grouped:
+                    self._group_order[row] = (1, rank, 0)
+        # Sorting by the same column/order can be a no-op in Qt. Explicitly
+        # invalidate the proxy so a newly loaded folder gets its groups
+        # contiguous even when the similarity toggle started enabled.
+        # The shared source model and the other pane remain untouched.
+        if self.sourceModel() is not None:
+            self.invalidate()
+            if self.rowCount():
+                self.dataChanged.emit(self.index(0, 6), self.index(self.rowCount()-1, 6),
+                                      [Qt.DisplayRole, Qt.ToolTipRole])
+        self.groupsUpdated.emit()
+
+    @property
+    def groups_count(self):
+        return self._groups_count
+
+    def data(self, index, role=Qt.DisplayRole):
+        if (index.isValid() and index.column() == 6
+                and self.group_similar and self.mode == "all"):
+            row = self.mapToSource(index).row()
+            if role == Qt.DisplayRole:
+                return self._group_labels.get(row, "")
+            if role == Qt.ToolTipRole:
+                return self._group_tooltips.get(row, "")
+        return super().data(index, role)
 
     @property
     def archives(self):
@@ -215,6 +297,7 @@ class PaneFilter(QSortFilterProxyModel):
         if self.mode != mode:
             self.mode = mode
             self.invalidate()
+            self.refresh_groups()
 
     def filterAcceptsRow(self, row, parent):
         e = self.sourceModel().entries[row]
@@ -242,6 +325,13 @@ class PaneFilter(QSortFilterProxyModel):
                                                                                                                   ())
 
     def lessThan(self, left, right):
+        if self.group_similar and self.mode == "all":
+            lhs = self._group_order.get(left.row())
+            rhs = self._group_order.get(right.row())
+            if lhs is not None and rhs is not None and lhs != rhs:
+                # Qt reverses comparison for descending sorts; keep group
+                # ordering stable regardless of header sort direction.
+                return lhs > rhs if self.sortOrder() == Qt.DescendingOrder else lhs < rhs
         a = self.sourceModel().entry(left)
         b = self.sourceModel().entry(right)
         if self.mode not in ("alphabetical", "archive_matches") and a.folder != b.folder:
@@ -458,6 +548,7 @@ class TablePane:
     selector: QComboBox
     containment: QToolButton
     footer: QWidget
+    grouping: QToolButton
 
 
 def create_table_pane(index, default_mode, settings, source_model, show_hidden, parent=None):
@@ -479,8 +570,25 @@ def create_table_pane(index, default_mode, settings, source_model, show_hidden, 
     selector.setCurrentIndex(selector.findData(mode))
     heading = QWidget()
     bar = QHBoxLayout(heading)
-    bar.setContentsMargins(7, 5, 7, 4)
+    bar.setContentsMargins(9, 6, 9, 6)
+    bar.setSpacing(10)
     bar.addWidget(selector, 1)
+    grouping = QToolButton()
+    grouping.setObjectName("similarGroupingToggle")
+    grouping.setText("Group 60%+")
+    grouping.setMinimumHeight(30)
+    grouping.setMinimumWidth(98)
+    grouping.setCheckable(True)
+    grouping.setCursor(Qt.PointingHandCursor)
+    grouping.setToolTip(
+        "Group items by basename: at least 60% of the longer basename's "
+        "whole-word characters must match (case-insensitive; extension ignored). "
+        "Each item is compared with its group anchor; different long "
+        "build/year numbers are never merged."
+    )
+    grouping.setChecked(settings.value(f"pane/{index}/similar_grouping", False, type=bool))
+    grouping.setVisible(mode == "all")
+    bar.addWidget(grouping)
     bar.addWidget(count)
     layout.addWidget(heading)
 
@@ -488,6 +596,7 @@ def create_table_pane(index, default_mode, settings, source_model, show_hidden, 
     proxy = PaneFilter(mode, parent)
     proxy.hidden = show_hidden
     proxy.setSourceModel(source_model)
+    proxy.set_group_similar(grouping.isChecked())
     view.setModel(proxy)
 
     column = settings.value(f"pane/{index}/sort_column", 0, type=int)
@@ -504,6 +613,8 @@ def create_table_pane(index, default_mode, settings, source_model, show_hidden, 
     header.resizeSection(3, 145)
     header.resizeSection(4, 128)
     header.resizeSection(5, 240)
+    header.resizeSection(6, 112)
+    view.setColumnHidden(6, not (mode == "all" and grouping.isChecked()))
     view.setColumnHidden(4, mode not in ("folders", "empty_folders"))
     # The relative path is useful in filtered results, not in a normal listing.
     view.setColumnHidden(5, True)
@@ -526,4 +637,4 @@ def create_table_pane(index, default_mode, settings, source_model, show_hidden, 
     bottom.addWidget(containment)
     layout.addWidget(footer)
     footer.setVisible(mode == "archive_matches")
-    return TablePane(pane, view, proxy, count, selector, containment, footer)
+    return TablePane(pane, view, proxy, count, selector, containment, footer, grouping)

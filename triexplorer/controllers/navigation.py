@@ -249,6 +249,9 @@ class NavigationMixin:
             else:
                 proxy.query = text.casefold()
                 proxy.invalidateFilter()
+        for proxy in self.proxies:
+            if proxy.group_similar and proxy.mode == "all":
+                proxy.refresh_groups()
         # Only filtered results need a path column; show the path relative
         # to the directory in the address bar instead of a clipped drive path.
         for view in self.views:
@@ -268,6 +271,9 @@ class NavigationMixin:
             else:
                 proxy.hidden = checked
                 proxy.invalidateFilter()
+        for proxy in self.proxies:
+            if proxy.group_similar and proxy.mode == "all":
+                proxy.refresh_groups()
         self.rebuild_tree()
         self.update_counts()
         if any(p.mode == "duplicates" for p in self.proxies):
@@ -294,6 +300,8 @@ class NavigationMixin:
                 label.setToolTip("Checking exact SHA-256 matches; results appear as groups finish")
             else:
                 text = f"{proxy.rowCount():,} items"
+                if proxy.mode == "all" and proxy.group_similar:
+                    text += f" | {proxy.groups_count:,} groups"
                 errors = self.duplicate_scan_errors if proxy.mode == "duplicates" else []
                 if errors:
                     text += f" ({len(errors)} skipped)"

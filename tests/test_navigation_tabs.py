@@ -55,7 +55,7 @@ class NavigationTabsTests(unittest.TestCase):
             self.assertEqual(index.data(), path.name)
             self.assertEqual(index.data(PATH_ROLE), str(path))
             self.assertEqual(index.data(Qt.ToolTipRole), str(path))
-            self.assertEqual(window.model.headers[-1], "Path")
+            self.assertEqual(window.model.headers[5], "Path")
             self.assertEqual(relative_display_path(str(base / "nested" / "item.txt"), str(base)),
                              os.path.join("nested", "item.txt"))
             self.assertEqual(relative_display_path(str(base.parent / "other.txt"), str(base)),

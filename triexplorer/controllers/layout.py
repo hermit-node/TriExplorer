@@ -159,6 +159,7 @@ class LayoutMixin:
         self.counts = []
         self.mode_selectors = []
         self.containment_buttons = []
+        self.grouping_buttons = []
         self.archive_footers = []
         for i, default_mode in enumerate(("default", "archives")):
             table = create_table_pane(
@@ -187,8 +188,11 @@ class LayoutMixin:
             self.counts.append(count)
             self.mode_selectors.append(selector)
             self.containment_buttons.append(table.containment)
+            self.grouping_buttons.append(table.grouping)
             self.archive_footers.append(table.footer)
             table.containment.toggled.connect(lambda enabled, idx=i: self.set_archive_containment(idx, enabled))
+            table.grouping.toggled.connect(lambda enabled, idx=i: self.set_similar_grouping(idx, enabled))
+            proxy.groupsUpdated.connect(self.update_counts)
             selector.currentIndexChanged.connect(lambda _, idx=i: self.change_pane_mode(idx))
         self.active_view = self.views[0]
         self.preview_panel, preview_layout = self.panel()
@@ -260,12 +264,21 @@ class LayoutMixin:
         self.address.selectAll()
 
 
+    def set_similar_grouping(self, i, enabled):
+        proxy = self.proxies[i]
+        proxy.set_group_similar(enabled)
+        self.views[i].setColumnHidden(6, not (enabled and proxy.mode == "all"))
+        self.settings.setValue(f"pane/{i}/similar_grouping", bool(enabled))
+        self.update_counts()
+
     def change_pane_mode(self, i):
         if self.rename_editor is not None:
             self.end_rename()
         mode = self.mode_selectors[i].currentData()
         proxy = self.proxies[i]
         proxy.set_mode(mode)
+        self.grouping_buttons[i].setVisible(mode == "all")
+        self.views[i].setColumnHidden(6, not (mode == "all" and self.grouping_buttons[i].isChecked()))
         self.views[i].setColumnHidden(4, mode not in ("folders", "empty_folders"))
         if mode not in ("folders", "empty_folders") and self.views[i].header().sortIndicatorSection() == 4:
             self.views[i].sortByColumn(0, Qt.AscendingOrder)

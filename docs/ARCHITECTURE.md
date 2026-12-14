@@ -85,3 +85,20 @@ Check startup from the KH24 mapped checkout and keep both icon assets together.
 - triexplorer/ui/explorer.py catches mouse Back/Forward buttons through the Qt
   application event filter, scoped to the Explorer descendants.
 - tests/test_navigation_tabs.py tests mouse navigation, tabs and path copying.
+
+## Name similarity grouping
+
+triexplorer/core/similar_names.py groups by case-insensitive whole-word
+basename overlap. The denominator is the larger basename's total word-character
+weight, and a match must reach >=60%. Files ignore their final extension, but
+folders use the entire name. Conflicting four-or-more-digit build/year tokens
+exclude otherwise similar names. Group anchors are stable (alphabetical);
+other group members must match their anchor to prevent transitive chains.
+
+PaneFilter in triexplorer/ui/panels.py stores pane-local source-row sort
+ranks and labels for the Similarity column without reordering the Files model.
+An indexed prefix filter avoids quadratic candidate evaluation for unrelated
+names. Queued group refreshes follow model reset/row changes; pure metadata
+changes are skipped. LayoutMixin persists the toggle per pane and exposes it
+only in the All items preset. Grouping does not change file-operation paths.
+Tests: tests/test_similar_names.py.
