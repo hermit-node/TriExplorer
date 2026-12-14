@@ -102,3 +102,12 @@ names. Queued group refreshes follow model reset/row changes; pure metadata
 changes are skipped. LayoutMixin persists the toggle per pane and exposes it
 only in the All items preset. Grouping does not change file-operation paths.
 Tests: tests/test_similar_names.py.
+
+### Folder-tab close button
+
+The stock Windows Qt tab-close glyph was positioned too close to the tab's
+right edge. TabsMixin uses a padded QWidget+QToolButton installed at
+QTabBar.RightSide for each tab, with a fixed 15-pixel inset. The handler
+looks up the tab index when clicked, so drag-to-reorder doesn't close a
+stale index. tests/test_navigation_tabs.py verifies physical separation
+and closing the correct tab after reordering.

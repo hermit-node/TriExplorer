@@ -39,6 +39,9 @@ QTreeView::item:selected, QTreeWidget::item:selected { background: #dceaff; colo
 QTabBar::tab { background: #e8edf4; color: #536174; border: 1px solid #ccd7e5; border-bottom: none; border-top-left-radius: 6px; border-top-right-radius: 6px; min-width: 72px; padding: 6px 13px; margin-right: 3px; }
 QTabBar::tab:selected { background: #ffffff; color: #194776; border-color: #8caed5; font-weight: 600; }
 QTabBar::tab:hover:!selected { background: #dce9f9; }
+QToolButton#folderTabClose { background: transparent; color: #64748b; border: none; border-radius: 4px; padding: 0; font-size: 12pt; font-weight: 500; }
+QToolButton#folderTabClose:hover { background: #dce9f9; color: #183b63; border: none; }
+QToolButton#folderTabClose:pressed { background: #cadcf2; }
 QToolButton#newFolderTab { background: #ffffff; border: 1px solid #ccd7e5; border-radius: 5px; padding: 3px 12px; font-weight: 600; }
 QToolButton#newFolderTab:hover { background: #dce9f9; }
 QHeaderView::section { background: #f4f6f9; color: #526174; border: none; border-bottom: 1px solid #dce2eb; padding: 6px; font-size: 9pt; }

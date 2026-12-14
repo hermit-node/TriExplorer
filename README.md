@@ -75,8 +75,11 @@ For surgical edits, see [the architecture map](docs/ARCHITECTURE.md). The root c
 
 ## Portable Windows release
 
-Download the latest TriExplorer portable ZIP from Releases and extract into a
-writable directory. Keep these three files together:
+For a new installation, download the latest TriExplorer portable ZIP from Releases
+and extract it into a writable directory. To **upgrade an existing installation**,
+download the separate **TriExplorer.exe** asset and replace **only the EXE** with
+the app closed. Do not extract the ZIP over an existing installation: retain
+your own settings.ini and TriExplorer.sqlite3 unmodified. Keep these three files together:
 
 - TriExplorer.exe: self-contained PyInstaller one-file Windows executable
   (no Python installation required; Qt assets packaged internally)
@@ -89,7 +92,7 @@ The frozen build never migrates registry settings. Network recycle remains
 on the source share and is configured via network/trash_name in settings.ini.
 
 Windows build command (requires requirements.txt plus PyInstaller):
-    py -3.14 -B build_portable.py --version 0.1.0
+    py -3.14 -B build_portable.py --version 0.1.6
 
 The GitHub Actions release workflow runs the same build and regression suite.
 

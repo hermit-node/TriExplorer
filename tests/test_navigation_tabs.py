@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from PySide6.QtCore import QEvent, QPointF, QSettings, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QTabBar, QToolButton
 
 from triexplorer.ui.explorer import Explorer
 from triexplorer.ui.panels import PATH_ROLE, relative_display_path
@@ -35,6 +35,41 @@ class NavigationTabsTests(unittest.TestCase):
         window.close()
         window.pool.waitForDone(5000)
         app.processEvents()
+
+    def test_tab_close_button_inset_and_reordered_tabs(self):
+        with tempfile.TemporaryDirectory() as tempdir, ExitStack() as cleanup:
+            base = Path(tempdir) / "root"
+            base.mkdir()
+            window = self.create_window(base, Path(tempdir))
+            cleanup.callback(self.close_window, window)
+            bar = window.tab_bar
+            for name in ("Alpha", "Beta", "Gamma"):
+                window.open_new_tab(str(base / name))
+            app.processEvents()
+            self.assertEqual(bar.count(), 4)
+            # Inset must be physical, rather than relying on a platform-
+            # dependent native close glyph stylesheet.
+            for index in range(bar.count()):
+                holder = bar.tabButton(index, QTabBar.RightSide)
+                self.assertIsNotNone(holder)
+                close = holder.findChild(QToolButton, "folderTabClose")
+                self.assertIsNotNone(close)
+                self.assertEqual(close.text(), "\u00d7")
+                rightmost = close.mapTo(bar, QPoint(close.width()-1, close.height()//2)).x()
+                right_margin = bar.tabRect(index).right() - rightmost
+                self.assertGreaterEqual(right_margin, 14)
+                self.assertEqual(close.toolTip(), "Close tab (Ctrl+W)")
+            # Mouse-dragging tabs reorders them; the X must close whichever
+            # tab it belongs to rather than a stale captured array index.
+            bar.moveTab(3, 1)
+            app.processEvents()
+            self.assertEqual(bar.tabText(1), "Gamma")
+            close = bar.tabButton(1, QTabBar.RightSide).findChild(QToolButton, "folderTabClose")
+            QTest.mouseClick(close, Qt.LeftButton)
+            app.processEvents()
+            self.assertEqual(bar.count(), 3)
+            self.assertNotIn("Gamma", [bar.tabText(i) for i in range(bar.count())])
+            self.assertIn("Beta", [bar.tabText(i) for i in range(bar.count())])
 
     def test_relative_path_column_context_copy(self):
         with tempfile.TemporaryDirectory() as tempdir, ExitStack() as cleanup:

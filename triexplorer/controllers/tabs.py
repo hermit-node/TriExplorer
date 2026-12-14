@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import os
-from PySide6.QtWidgets import QHBoxLayout, QTabBar, QToolButton
+from PySide6.QtWidgets import QHBoxLayout, QTabBar, QToolButton, QWidget
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QUrl, Qt
 from triexplorer.core.file_types import PC
 
 
@@ -21,7 +21,9 @@ class TabsMixin:
         self._tab_next_key = 2
         self.tab_bar = QTabBar()
         self.tab_bar.setObjectName("folderTabs")
-        self.tab_bar.setTabsClosable(True)
+        # The stock close button sits flush against the tab edge on Windows.
+        # Use a padded, explicitly positioned close control instead.
+        self.tab_bar.setTabsClosable(False)
         self.tab_bar.setMovable(True)
         self.tab_bar.setExpanding(False)
         self.tab_bar.setUsesScrollButtons(True)
@@ -29,6 +31,7 @@ class TabsMixin:
         # Set up the initial tab before connecting signals.
         index = self.tab_bar.addTab("This PC")
         self.tab_bar.setTabData(index, 1)
+        self._install_tab_close(index)
         self._tab_states[1] = dict(path=PC, history=[], history_index=-1, query="")
         self.tab_bar.setTabToolTip(index, "This PC")
         self.tab_bar.currentChanged.connect(self.switch_tab)
@@ -44,6 +47,37 @@ class TabsMixin:
         new_button.clicked.connect(self.open_new_tab)
         controls.addWidget(new_button)
         root_layout.addLayout(controls)
+
+    def _install_tab_close(self, index):
+        """Keep the close glyph visibly inset from the tab's right border.
+
+        A holder with an explicit right margin is independent of Windows
+        QStyle's close-button geometry. Find the current index at click time
+        because users can reorder tabs by dragging.
+        """
+        holder = QWidget(self.tab_bar)
+        holder.setObjectName("folderTabCloseHolder")
+        holder.setFixedSize(36, 24)
+        layout = QHBoxLayout(holder)
+        layout.setContentsMargins(1, 0, 15, 0)
+        layout.setSpacing(0)
+        close = QToolButton(holder)
+        close.setObjectName("folderTabClose")
+        close.setText("\u00d7")
+        close.setFixedSize(20, 20)
+        close.setFocusPolicy(Qt.NoFocus)
+        close.setCursor(Qt.PointingHandCursor)
+        close.setToolTip("Close tab (Ctrl+W)")
+        layout.addWidget(close)
+        close.clicked.connect(
+            lambda _checked=False, widget=holder: self._request_tab_close(widget))
+        self.tab_bar.setTabButton(index, QTabBar.RightSide, holder)
+
+    def _request_tab_close(self, holder):
+        for index in range(self.tab_bar.count()):
+            if self.tab_bar.tabButton(index, QTabBar.RightSide) is holder:
+                self.tab_bar.tabCloseRequested.emit(index)
+                break
 
     def save_tab_state(self):
         key = self._active_tab_key
@@ -72,6 +106,7 @@ class TabsMixin:
         self._tab_states[key] = dict(path=path, history=[path], history_index=0, query="")
         index = self.tab_bar.addTab(tab_title(path))
         self.tab_bar.setTabData(index, key)
+        self._install_tab_close(index)
         self.tab_bar.setTabToolTip(index, path or "This PC")
         self.tab_bar.setCurrentIndex(index)
         return index
