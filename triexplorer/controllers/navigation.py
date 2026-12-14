@@ -24,6 +24,7 @@ class NavigationMixin:
         if record and normalized(path) == normalized(self.current) and self.current is not None:
             return
         self.current = path
+        self.model.path_root = path
         if record:
             del self.history[self.history_index + 1:]
             self.history.append(path)
@@ -35,6 +36,7 @@ class NavigationMixin:
         self.up_button.setEnabled(bool(path))
         self.sync_tree()
         self.load_folder(clear=True)
+        self.save_tab_state()
 
 
     def go_home(self):
@@ -247,6 +249,11 @@ class NavigationMixin:
             else:
                 proxy.query = text.casefold()
                 proxy.invalidateFilter()
+        # Only filtered results need a path column; show the path relative
+        # to the directory in the address bar instead of a clipped drive path.
+        for view in self.views:
+            view.setColumnHidden(5, not bool(text.strip()))
+        self.save_tab_state()
         self.update_counts()
 
 

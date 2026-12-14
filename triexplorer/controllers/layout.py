@@ -10,6 +10,7 @@ from triexplorer.core.appcore import (
 )
 
 from triexplorer.ui.status_history import StatusHistory
+from triexplorer.ui.panels import FolderTreeWidget
 
 
 class LayoutMixin:
@@ -50,6 +51,7 @@ class LayoutMixin:
         root = QVBoxLayout(shell)
         root.setContentsMargins(10, 8, 10, 4)
         root.setSpacing(8)
+        self.build_tab_bar(root)
         nav = QHBoxLayout()
         self.back_button = self.tool("Back", self.back, "back", "Alt+Left")
         self.forward_button = self.tool("Forward", self.forward, "forward", "Alt+Right")
@@ -111,22 +113,23 @@ class LayoutMixin:
         self.history_button.toggled.connect(self.toggle_status_history)
         side, side_layout = self.panel()
         side.setMinimumWidth(180)
-        self.quick = QTreeWidget()
+        self.quick = FolderTreeWidget()
         self.quick.setHeaderHidden(True)
         self.quick.setRootIsDecorated(False)
         self.quick.setIndentation(0)
         self.quick.setContextMenuPolicy(Qt.CustomContextMenu)
         self.quick.customContextMenuRequested.connect(self.quick_menu)
         self.quick.itemClicked.connect(self.quick_activated)
-        self.tree = QTreeWidget()
+        self.quick.open_modifier_folder.connect(self.open_modifier_folder)
+        self.tree = FolderTreeWidget()
         self.tree.setHeaderHidden(True)
         self.tree.setUniformRowHeights(True)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.tree_menu)
         self.tree.setIndentation(17)
         self.tree.itemExpanded.connect(self.load_tree)
-        self.tree.itemClicked.connect(lambda item, _: self.navigate(item.data(0, PATH_ROLE))
-        if item.data(0, PATH_ROLE) is not None else None)
+        self.tree.itemClicked.connect(self.tree_activated)
+        self.tree.open_modifier_folder.connect(self.open_modifier_folder)
         self.side_splitter = QSplitter(Qt.Vertical)
         self.side_splitter.setChildrenCollapsible(False)
         self.side_splitter.setHandleWidth(7)
@@ -166,6 +169,7 @@ class LayoutMixin:
             )
             view.doubleClicked.connect(lambda idx, v=view: self.double_click_entry(v, idx))
             view.external_folder.connect(lambda idx, v=view: self.double_click_entry(v, idx, external=True))
+            view.new_tab_folder.connect(lambda idx, v=view: self.double_click_entry(v, idx, new_tab=True))
             view.clicked.connect(lambda _, v=view: self.set_active(v))
             view.selectionModel().selectionChanged.connect(
                 lambda *_args, v=view: self.selection_changed(v)
@@ -213,7 +217,10 @@ class LayoutMixin:
         for key, fn in (("Alt+Left", self.back), ("Alt+Right", self.forward), ("Alt+Up", self.up),
                         ("F5", self.refresh), ("Alt+P", lambda: self.preview_button.toggle()),
                         ("Alt+H", self.history_button.toggle),
-                        ("Alt+Home", self.go_home), ("Ctrl+L", self.focus_address),
+                        ("Alt+Home", self.go_home), ("Ctrl+T", self.open_new_tab),
+                        ("Ctrl+W", self.close_tab), ("Ctrl+Tab", self.next_tab),
+                        ("Ctrl+Shift+Tab", self.previous_tab),
+                        ("Ctrl+L", self.focus_address),
                         ("Ctrl+F", self.search.setFocus), ("Ctrl+Shift+N", self.new_folder),
                         ("F2", self.rename), ("Delete", self.delete), ("Ctrl+C", self.copy),
                         ("Ctrl+X", self.cut), ("Ctrl+V", self.paste), ("Return", self.open_selected),

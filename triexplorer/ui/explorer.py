@@ -12,15 +12,18 @@ from triexplorer.controllers.selection import SelectionMixin
 from triexplorer.controllers.file_actions import FileActionsMixin
 from triexplorer.controllers.preview import PreviewMixin
 from triexplorer.controllers.archive_actions import ArchiveActionsMixin
+from triexplorer.controllers.tabs import TabsMixin
 from triexplorer.controllers.layout import LayoutMixin
 from triexplorer.ui import app_icons
+from PySide6.QtCore import QEvent
+from PySide6.QtWidgets import QApplication, QWidget
 
 
 def initial_folder_exists(path):
     return os.path.isdir(path)
 
 
-class Explorer(DuplicateActionsMixin, SidebarMixin, NavigationMixin, SelectionMixin, FileActionsMixin, PreviewMixin, ArchiveActionsMixin, LayoutMixin, QMainWindow):
+class Explorer(DuplicateActionsMixin, SidebarMixin, NavigationMixin, SelectionMixin, FileActionsMixin, PreviewMixin, ArchiveActionsMixin, TabsMixin, LayoutMixin, QMainWindow):
     def __init__(self, settings=None):
         super().__init__()
         self.settings = open_settings() if settings is None else settings
@@ -103,6 +106,9 @@ class Explorer(DuplicateActionsMixin, SidebarMixin, NavigationMixin, SelectionMi
         self.refresh_timer.timeout.connect(self.refresh_from_watcher)
         self.watcher.directoryChanged.connect(self.queue_watcher_refresh)
         self.build()
+        # Observe back/forward mouse buttons on pane viewports, tree and
+        # toolbar children without interfering with their normal left clicks.
+        QApplication.instance().installEventFilter(self)
         geometry = self.settings.value("geometry")
         if geometry:
             self.restoreGeometry(geometry)
@@ -128,6 +134,21 @@ class Explorer(DuplicateActionsMixin, SidebarMixin, NavigationMixin, SelectionMi
             self.setWindowTitle(self.windowTitle() + " [settings not saved]")
             self.statusBar().showMessage("Settings not saved: " + self.settings.last_error)
 
+
+    def eventFilter(self, watched, event):
+        if (event.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease,
+                             QEvent.MouseButtonDblClick)
+                and isinstance(watched, QWidget)
+                and (watched is self or self.isAncestorOf(watched))
+                and event.button() in (Qt.BackButton, Qt.ForwardButton)):
+            if event.type() == QEvent.MouseButtonPress:
+                if event.button() == Qt.BackButton:
+                    self.back()
+                else:
+                    self.forward()
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
 
     def submit(self, fn, done, progress=None):
         job = Worker(fn if progress is None else lambda: fn(job.signals.progress.emit))
@@ -177,4 +198,5 @@ class Explorer(DuplicateActionsMixin, SidebarMixin, NavigationMixin, SelectionMi
             self.settings.setValue(f"pane/{i}/descending", view.header().sortIndicatorOrder() == Qt.DescendingOrder)
         if self.settings.sync() is False:
             self.warn("Settings could not be saved: " + self.settings.last_error)
+        QApplication.instance().removeEventFilter(self)
         super().closeEvent(event)

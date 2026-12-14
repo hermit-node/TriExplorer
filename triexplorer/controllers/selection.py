@@ -3,8 +3,10 @@
 These mixins do not construct UI independently; Explorer composes the controllers.
 """
 from __future__ import annotations
+from triexplorer.ui.panels import relative_display_path
+from PySide6.QtCore import Qt
 from triexplorer.core.appcore import (
-    QApplication, QDesktopServices, QMenu, QMessageBox, QUrl, readable_size
+    QApplication, QDesktopServices, QMenu, QMessageBox, QUrl, readable_size, os
 )
 
 class SelectionMixin:
@@ -66,6 +68,11 @@ class SelectionMixin:
 
 
     def context(self, view, pos):
+        menu = self.build_context_menu(view, pos)
+        menu.exec(view.viewport().mapToGlobal(pos))
+
+    def build_context_menu(self, view, pos):
+        """Create the menu separately so actions are testable without a modal popup."""
         self.set_active(view)
         index = view.indexAt(pos)
         if index.isValid() and not view.selectionModel().isSelected(index):
@@ -73,6 +80,16 @@ class SelectionMixin:
             view.selectionModel().select(index, view.selectionModel().SelectionFlag.Select |
                                          view.selectionModel().SelectionFlag.Rows)
         menu = QMenu(self)
+        if index.isValid() and index.column() == 5:
+            # A clicked path-cell action always targets that row, even when
+            # several rows are selected. The existing multi-row Copy path stays.
+            path = index.data(Qt.UserRole)
+            if path:
+                menu.addAction("Copy full path", lambda p=path: QApplication.clipboard().setText(p))
+                menu.addAction("Copy folder path", lambda p=path: QApplication.clipboard().setText(os.path.dirname(p)))
+                menu.addAction("Copy relative path", lambda p=path: QApplication.clipboard().setText(
+                    relative_display_path(p, self.model.path_root)))
+                menu.addSeparator()
         actions = [("Open", self.open_selected), ("Copy", self.copy), ("Cut", self.cut),
                    ("Paste", self.paste), ("Rename", self.rename), ("Recycle", self.delete),
                    ("Copy path", self.copy_path), ("Create ZIP", self.create_zip),
@@ -86,6 +103,9 @@ class SelectionMixin:
             menu.addAction("Batch Rename + Regex", lambda: self.batch_rename(view, entry))
         if entry and entry.folder:
             menu.addSeparator()
+            menu.addAction("Open in new tab", lambda p=entry.path: self.open_new_tab(p))
+            menu.addAction("Open folder in Windows Explorer",
+                           lambda p=entry.path: QDesktopServices.openUrl(QUrl.fromLocalFile(p)))
             self.pin_action(menu, entry.path)
         elif not index.isValid() and self.current is not None:
             menu.addSeparator()
@@ -127,4 +147,4 @@ class SelectionMixin:
             if entry and not entry.folder:
                 dup.addAction("Keep this file, recycle matching copies",
                               lambda: self.cleanup_duplicates(preferred=entry.path))
-        menu.exec(view.viewport().mapToGlobal(pos))
+        return menu

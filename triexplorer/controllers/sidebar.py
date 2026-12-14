@@ -5,17 +5,26 @@ These mixins do not construct UI independently; Explorer composes the controller
 from __future__ import annotations
 from triexplorer.core.appcore import (
     LOADED_ROLE, PATH_ROLE, PC, QFileDialog, QMenu, QStandardPaths, QTreeWidgetItem, Qt,
-    normalized, os, scan
+    normalized, os, scan, QApplication
 )
 
 RECYCLE_ROLE = int(PATH_ROLE) + 20
 
 class SidebarMixin:
     def quick_activated(self, item, _column=0):
+        if QApplication.keyboardModifiers() & (Qt.ShiftModifier | Qt.AltModifier):
+            return
         if item.data(0, RECYCLE_ROLE):
             self.open_recycle_bin()
         else:
             self.navigate(item.data(0, PATH_ROLE))
+
+    def tree_activated(self, item, _column=0):
+        if QApplication.keyboardModifiers() & (Qt.ShiftModifier | Qt.AltModifier):
+            return
+        path = item.data(0, PATH_ROLE)
+        if path is not None:
+            self.navigate(path)
 
     def open_recycle_bin(self):
         if self.rename_busy:

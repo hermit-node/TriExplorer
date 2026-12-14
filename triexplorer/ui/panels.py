@@ -16,7 +16,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QDrag, QImageReader, QPixmap
 from PySide6.QtWidgets import (
-    QTreeView, QAbstractItemView, QLineEdit, QLabel,
+    QTreeView, QTreeWidget, QAbstractItemView, QLineEdit, QLabel,
     QComboBox, QWidget, QFrame, QVBoxLayout, QHBoxLayout,
     QHeaderView, QSizePolicy, QToolButton
 )
@@ -28,13 +28,31 @@ SORT_ROLE = int(PATH_ROLE) + 1
 LOADED_ROLE = int(PATH_ROLE) + 2
 
 
+def relative_display_path(path, root):
+    """Show a file path relative to the navigated/search directory, if contained.
+
+    Never emit ../ for unrelated paths or fail for different Windows volumes.
+    File operations continue to use the untouched absolute PATH_ROLE.
+    """
+    if not root:
+        return path
+    try:
+        relative = os.path.relpath(path, root)
+    except ValueError:
+        return path
+    if relative == os.pardir or relative.startswith(os.pardir + os.sep):
+        return path
+    return relative
+
+
+
 
 
 
 
 
 class Files(QAbstractTableModel):
-    headers = ("Name", "Size", "Type", "Modified", "Contents")
+    headers = ("Name", "Size", "Type", "Modified", "Contents", "Path")
 
     def __init__(self, icons, parent=None):
         super().__init__(parent)
@@ -42,6 +60,7 @@ class Files(QAbstractTableModel):
         self.icons = icons
         self.folder_sizes = {}
         self.archive_notes = {}
+        self.path_root = None
 
     def replace(self, entries, sizes=None):
         self.beginResetModel()
@@ -133,7 +152,8 @@ class Files(QAbstractTableModel):
         if role == SORT_ROLE:
             return (e.name.casefold(), size if size is not None else -1,
                     kind.casefold(), e.modified if e.modified is not None else -1,
-                    items if items is not None else -1)[col]
+                    items if items is not None else -1,
+                    relative_display_path(e.path, self.path_root).casefold())[col]
         if role == Qt.DecorationRole and col == 0:
             return self.icons["folder" if e.folder else "archive" if e.archive else "file"]
         if role == Qt.ToolTipRole:
@@ -155,7 +175,8 @@ class Files(QAbstractTableModel):
             return int(Qt.AlignRight | Qt.AlignVCenter)
         if role == Qt.DisplayRole:
             date = datetime.fromtimestamp(e.modified).strftime("%Y-%m-%d  %H:%M") if e.modified is not None else ""
-            return (e.name, ("~" if cached and cached.stale else "") + readable_size(size), kind, date, contents)[col]
+            return (e.name, ("~" if cached and cached.stale else "") + readable_size(size),
+                    kind, date, contents, relative_display_path(e.path, self.path_root))[col]
 
     def flags(self, index):
         return super().flags(index) | (Qt.ItemIsDragEnabled if index.isValid() else Qt.NoItemFlags)
@@ -309,10 +330,27 @@ class PreviewLabel(QLabel):
         self.fit()
 
 
+class FolderTreeWidget(QTreeWidget):
+    """Quick Access/folder tree: modifier double-click opens without navigating."""
+    open_modifier_folder = Signal(str, bool)
+
+    def mouseDoubleClickEvent(self, event):
+        if (event.button() == Qt.LeftButton
+                and event.modifiers() & (Qt.AltModifier | Qt.ShiftModifier)):
+            item = self.itemAt(event.position().toPoint())
+            path = item.data(0, PATH_ROLE) if item else None
+            if path is not None:
+                self.open_modifier_folder.emit(path, bool(event.modifiers() & Qt.AltModifier))
+                event.accept()
+                return
+        super().mouseDoubleClickEvent(event)
+
+
 class FileView(QTreeView):
     dropped = Signal(list, str, bool)
     archive_dropped = Signal(list, str)
     external_folder = Signal(object)
+    new_tab_folder = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -332,13 +370,16 @@ class FileView(QTreeView):
         self.setTextElideMode(Qt.ElideMiddle)
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() == Qt.LeftButton and event.modifiers() & Qt.AltModifier:
+        if event.button() == Qt.LeftButton and event.modifiers() & (Qt.AltModifier | Qt.ShiftModifier):
             index = self.indexAt(event.position().toPoint())
             if index.isValid():
                 proxy = self.model()
                 entry = proxy.sourceModel().entry(proxy.mapToSource(index))
                 if entry and entry.folder:
-                    self.external_folder.emit(index)
+                    if event.modifiers() & Qt.AltModifier:
+                        self.external_folder.emit(index)
+                    else:
+                        self.new_tab_folder.emit(index)
                     event.accept()
                     return
         super().mouseDoubleClickEvent(event)
@@ -462,7 +503,10 @@ def create_table_pane(index, default_mode, settings, source_model, show_hidden, 
     header.resizeSection(2, 78)
     header.resizeSection(3, 145)
     header.resizeSection(4, 128)
+    header.resizeSection(5, 240)
     view.setColumnHidden(4, mode not in ("folders", "empty_folders"))
+    # The relative path is useful in filtered results, not in a normal listing.
+    view.setColumnHidden(5, True)
     view.setToolTip(
         "Drag ZIP files to the opposite pane to extract and recycle the ZIP. "
         "Drop on a folder to extract inside it. Alt+double-click a folder to open it in Windows Explorer."

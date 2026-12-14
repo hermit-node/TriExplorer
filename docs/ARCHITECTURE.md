@@ -73,3 +73,15 @@ Check startup from the KH24 mapped checkout and keep both icon assets together.
 - triexplorer/batch_rename/: rename rules, preview, execution and undo history.
 - triexplorer/diagnostics/debugmode.py: isolated diagnostic mode.
 - tests/: regression tests; run discovery from the project root.
+
+## Folder tabs and mouse navigation
+
+- triexplorer/controllers/tabs.py owns per-tab history and filter state, tab switching,
+  close/new behavior and modifier-opening for sidebar folders.
+- triexplorer/ui/panels.py emits folder double-click signals and renders the relative
+  Path column without changing the underlying absolute PATH_ROLE.
+- triexplorer/controllers/selection.py builds path-cell context menus separately
+  from displaying them, allowing non-modal GUI tests.
+- triexplorer/ui/explorer.py catches mouse Back/Forward buttons through the Qt
+  application event filter, scoped to the Explorer descendants.
+- tests/test_navigation_tabs.py tests mouse navigation, tabs and path copying.

@@ -106,12 +106,14 @@ class FileActionsMixin:
             self.operation("Creating folder", lambda: os.mkdir(path))
 
 
-    def double_click_entry(self, view, index, external=False):
+    def double_click_entry(self, view, index, external=False, new_tab=False):
         entry = self.model.entry(view.model().mapToSource(index))
         if entry and entry.folder:
             if external:
                 if not self.editing() and not QDesktopServices.openUrl(QUrl.fromLocalFile(entry.path)):
                     self.warn("Could not open " + entry.path)
+            elif new_tab:
+                self.open_new_tab(entry.path)
             else:
                 self.open_entry(view, index)
         elif entry:

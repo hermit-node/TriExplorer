@@ -8,6 +8,9 @@ Double-click launch.bat on KHzz. It uses the existing Python 3.14 / PySide6 inst
 ## Features
 - This PC drive root and lazy directory tree; quick access and persistent pinned folders.
 - Shared background directory scan, independent sortable details views, live name filter, hidden-item toggle and file-system change monitoring.
+- Browser mouse Back/Forward buttons navigate history anywhere in the explorer.
+- Folder tabs with independent back/forward history and filters: Shift+double-click a folder in a pane, Quick Access, or directory tree to open it in a new tab; Alt+double-click opens that folder directly in Windows Explorer. Ctrl+T opens a new tab; Ctrl+W closes one; Ctrl+Tab / Ctrl+Shift+Tab switch tabs.
+- Filtering reveals a Path column relative to the directory being browsed. Right-click a path cell to copy its full file path, containing folder, or relative path. The normal Copy path action remains available.
 - Address bar, back/forward/up, F5 refresh, persistent window size, position, maximized state and splitter positions. Restores the last browsed directory on launch; Home (Alt+Home) goes to This PC. If the saved directory is unavailable, starts at This PC.
 - Copy, cut, paste, drag and drop, create folder, rename, recycle, open and copy path.
 - ZIP creation and smart extraction: drag ZIPs from the archive pane into the file pane (or onto a folder). A single existing archive root is preserved; otherwise a folder named after the archive is created. A successful drag extraction recycles the original ZIP; extraction errors leave it intact. The context menu uses the same folder logic but retains the source. No overwrite, unsafe path and duplicate entry rejection; failed extraction cleans up staging. Other archives open using Windows file associations.

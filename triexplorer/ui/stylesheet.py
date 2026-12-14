@@ -33,6 +33,11 @@ QTreeView, QTreeWidget { border: none; background: #ffffff; alternate-background
 QTreeView::item, QTreeWidget::item { min-height: 27px; padding: 2px; }
 QTreeView::item:hover, QTreeWidget::item:hover { background: #edf3fb; }
 QTreeView::item:selected, QTreeWidget::item:selected { background: #dceaff; color: #152d50; }
+QTabBar::tab { background: #e8edf4; color: #536174; border: 1px solid #ccd7e5; border-bottom: none; border-top-left-radius: 6px; border-top-right-radius: 6px; min-width: 72px; padding: 6px 13px; margin-right: 3px; }
+QTabBar::tab:selected { background: #ffffff; color: #194776; border-color: #8caed5; font-weight: 600; }
+QTabBar::tab:hover:!selected { background: #dce9f9; }
+QToolButton#newFolderTab { background: #ffffff; border: 1px solid #ccd7e5; border-radius: 5px; padding: 3px 12px; font-weight: 600; }
+QToolButton#newFolderTab:hover { background: #dce9f9; }
 QHeaderView::section { background: #f4f6f9; color: #526174; border: none; border-bottom: 1px solid #dce2eb; padding: 6px; font-size: 9pt; }
 QSplitter::handle { background: transparent; }
 QSplitter::handle:hover { background: #b9cde7; }
