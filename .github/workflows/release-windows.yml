@@ -1,6 +1,10 @@
 name: TriExplorer portable Windows release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "release-version.txt"
   workflow_dispatch:
     inputs:
       version:
@@ -16,10 +20,22 @@ jobs:
     timeout-minutes: 40
     env:
       QT_QPA_PLATFORM: offscreen
-      RELEASE_VERSION: ${{ github.event.inputs.version }}
     steps:
       - name: Check out versioned source
         uses: actions/checkout@v5
+      - name: Resolve version for dispatch or version-file push
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:REQUESTED_VERSION
+          if (-not $version) {
+            $version = (Get-Content "release-version.txt" -Raw).Trim()
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid release version: $version"
+          }
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
       - name: Install Python
         uses: actions/setup-python@v6
         with:
@@ -59,7 +75,7 @@ jobs:
         run: |
           $tag = "v$env:RELEASE_VERSION"
           $zip = "dist/TriExplorer-$tag-win64.zip"
-          $notes = "Portable Windows x64 build. Extract TriExplorer.exe, settings.ini and TriExplorer.sqlite3 into the same writable directory; no Python installation required. Preferences and cache remain in that directory."
+          $notes = "Portable Windows x64: extract TriExplorer.exe, settings.ini and TriExplorer.sqlite3 into a writable directory. No Python installation required. Configuration and SQLite remain beside the executable. Changes since v0.1.3 include folder tabs with per-tab history/filter, mouse back/forward, Shift+double-click to open folders in new tabs, Alt+double-click to open them in Windows Explorer, and relative paths with copy-path context actions."
           gh release view $tag --repo "$env:GITHUB_REPOSITORY" 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $zip "dist/SHA256SUMS.txt" --repo "$env:GITHUB_REPOSITORY" --clobber
